@@ -761,8 +761,8 @@ void GameEngine::listMapFiles(std::ostream &output) const
     }
 }
 
-// Called by the tournament runner once all games have finished.
-// Each row contains the actual winners (or "Draw") for the corresponding map.
+// Log the tournament settings and results.
+// Each row holds one map's winners or draws.
 void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
     const std::vector<std::string> &strategies, int games, int maxTurns,
     const std::vector<std::vector<std::string>> &results)

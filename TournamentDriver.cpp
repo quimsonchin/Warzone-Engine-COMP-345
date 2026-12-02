@@ -1,11 +1,11 @@
-// Run from the repository root after the team's tournament code is integrated.
+// Tournament driver. Run from the project folder.
 #include "CommandProcessing.h"
 #include "GameEngine.h"
 #include "LoggingObserver.h"
 #include <iostream>
 #include <sstream>
 
-// Demonstrates one invalid command followed by a valid tournament command.
+// Test an invalid command, then a valid tournament command.
 void testTournament()
 {
     std::istringstream input(
@@ -18,7 +18,6 @@ void testTournament()
     engine.Attach(&logger);
     engine.startupPhase(commands, std::cout);
 
-    // Command processing and tournament execution are the teammates' parts.
     if (engine.getState() == GameState::End)
         std::cout << "Tournament completed; see gamelog.txt\n";
     else

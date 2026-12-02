@@ -1014,7 +1014,7 @@ std::string NeutralPlayerStrategy::getName() const
     return "Neutral";
 }
 
-// Benevolent players deploy to the weakest territory, then balance one weak neighbor.
+// Benevolent strategy
 BenevolentPlayerStrategy::BenevolentPlayerStrategy(Player *owner) : PlayerStrategy(owner) {}
 BenevolentPlayerStrategy::BenevolentPlayerStrategy(const BenevolentPlayerStrategy &other)
     : PlayerStrategy(other) {}
@@ -1029,10 +1029,12 @@ PlayerStrategy *BenevolentPlayerStrategy::clone() const
     return new BenevolentPlayerStrategy(*this);
 }
 std::string BenevolentPlayerStrategy::getName() const { return "Benevolent"; }
+// No enemy targets.
 std::vector<Territory *> *BenevolentPlayerStrategy::toAttack()
 {
     return new std::vector<Territory *>();
 }
+// Sort owned territories by army count.
 std::vector<Territory *> *BenevolentPlayerStrategy::toDefend()
 {
     auto *owned = new std::vector<Territory *>();
@@ -1049,7 +1051,7 @@ bool BenevolentPlayerStrategy::issueOrder(Deck *)
     if (p == nullptr)
         return false;
 
-    // Keep a local list so every return cleans it up automatically.
+    // Get owned territories, weakest first.
     std::vector<Territory *> *defend = toDefend();
     std::vector<Territory *> owned = *defend;
     delete defend;
@@ -1058,6 +1060,7 @@ bool BenevolentPlayerStrategy::issueOrder(Deck *)
 
     Territory *weakest = owned.front();
     int available = p->getAvailableArmies();
+    // Deploy to the weakest territory.
     if (available > 0)
     {
         p->getOrdersList()->addOrder(new Deploy(p, weakest, available,
@@ -1066,7 +1069,7 @@ bool BenevolentPlayerStrategy::issueOrder(Deck *)
         return true;
     }
 
-    // Try one friendly transfer per turn. Never issue an attack.
+    // Move armies only once per turn.
     if (*p->getIssueStage() != 0)
         return false;
     *p->getIssueStage() = 1;
@@ -1075,6 +1078,7 @@ bool BenevolentPlayerStrategy::issueOrder(Deck *)
     {
         Territory *source = bestSourceFor(p, owned, target, 2);
         int targetArmies = target->getArmies();
+        // Include armies from the pending deploy order.
         if (target == weakest)
             targetArmies += *p->getPendingDeployments();
 

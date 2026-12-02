@@ -149,7 +149,7 @@ public:
     std::string getName() const override;
 };
 
-// Protects the weakest territories and never attacks an enemy.
+// Defends weak territories without attacking.
 class BenevolentPlayerStrategy : public PlayerStrategy
 {
 public:
