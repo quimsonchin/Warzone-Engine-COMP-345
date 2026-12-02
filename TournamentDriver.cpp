@@ -8,6 +8,7 @@
 // Test an invalid command, then a valid tournament command.
 void testTournament()
 {
+    // Human is invalid in tournament mode. The second command uses computer players.
     std::istringstream input(
         "tournament -M westeros_essos.map -P Human Neutral -G 1 -D 10\n"
         "tournament -M westeros_essos.map "
@@ -15,6 +16,7 @@ void testTournament()
     CommandProcessor commands(input);
     LogObserver logger;
     GameEngine engine;
+    // Send game events and results to gamelog.txt.
     engine.Attach(&logger);
     engine.startupPhase(commands, std::cout);
 
@@ -24,6 +26,7 @@ void testTournament()
         std::cout << "Tournament command processing and execution still need team integration.\n";
 }
 
+// Run the tournament test.
 int main()
 {
     testTournament();

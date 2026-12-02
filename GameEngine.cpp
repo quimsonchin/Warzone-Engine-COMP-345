@@ -767,12 +767,14 @@ void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
     const std::vector<std::string> &strategies, int games, int maxTurns,
     const std::vector<std::vector<std::string>> &results)
 {
+    // Check the settings and the number of results.
     if (maps.empty() || maps.size() > 5 || strategies.size() < 2 || strategies.size() > 4 ||
         games < 1 || games > 5 || maxTurns < 10 || maxTurns > 50 || results.size() != maps.size())
         throw std::invalid_argument("Invalid tournament report dimensions or settings");
     for (const auto &row : results)
         if (row.size() != static_cast<std::size_t>(games))
             throw std::invalid_argument("Each map needs one result per game");
+    // Add the maps, strategies, games and turn limit.
     std::ostringstream report;
     report << "Tournament mode:\nM: ";
     for (std::size_t i = 0; i < maps.size(); ++i)
@@ -781,6 +783,7 @@ void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
     for (std::size_t i = 0; i < strategies.size(); ++i)
         report << (i ? ", " : "") << strategies[i];
     report << "\nG: " << games << "\nD: " << maxTurns << "\n\nResults:\n";
+    // Leave enough space for the map names.
     std::size_t width = 16;
     for (const std::string &file : maps)
         width = std::max(width, file.size() + 2);
@@ -788,6 +791,7 @@ void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
     for (int g = 1; g <= games; ++g)
         report << std::setw(16) << ("Game " + std::to_string(g));
     report << '\n';
+    // Add one row per map.
     for (std::size_t i = 0; i < maps.size(); ++i)
     {
         report << std::setw(static_cast<int>(width)) << maps[i];
@@ -795,6 +799,7 @@ void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
             report << std::setw(16) << result;
         report << '\n';
     }
+    // Save the report and send it to the logger.
     *tournamentReport = report.str();
     Notify(this);
 }

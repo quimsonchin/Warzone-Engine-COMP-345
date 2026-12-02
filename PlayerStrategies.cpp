@@ -1015,19 +1015,30 @@ std::string NeutralPlayerStrategy::getName() const
 }
 
 // Benevolent strategy
+// Create a strategy for this player.
 BenevolentPlayerStrategy::BenevolentPlayerStrategy(Player *owner) : PlayerStrategy(owner) {}
+
+// Copy the strategy.
 BenevolentPlayerStrategy::BenevolentPlayerStrategy(const BenevolentPlayerStrategy &other)
     : PlayerStrategy(other) {}
+
+// The player is not deleted here.
 BenevolentPlayerStrategy::~BenevolentPlayerStrategy() {}
+
+// Assign another strategy to this one.
 BenevolentPlayerStrategy &BenevolentPlayerStrategy::operator=(const BenevolentPlayerStrategy &other)
 {
     PlayerStrategy::operator=(other);
     return *this;
 }
+
+// Make a separate copy of this strategy.
 PlayerStrategy *BenevolentPlayerStrategy::clone() const
 {
     return new BenevolentPlayerStrategy(*this);
 }
+
+// Return the strategy name.
 std::string BenevolentPlayerStrategy::getName() const { return "Benevolent"; }
 // No enemy targets.
 std::vector<Territory *> *BenevolentPlayerStrategy::toAttack()
@@ -1046,6 +1057,9 @@ std::vector<Territory *> *BenevolentPlayerStrategy::toDefend()
                      { return a->getArmies() < b->getArmies(); });
     return owned;
 }
+
+// Deploy armies or move them to a weaker friendly territory.
+// Return false when there are no more orders to issue.
 bool BenevolentPlayerStrategy::issueOrder(Deck *)
 {
     if (p == nullptr)
