@@ -148,3 +148,18 @@ public:
     PlayerStrategy *clone() const override;
     std::string getName() const override;
 };
+
+// Protects the weakest territories and never attacks an enemy.
+class BenevolentPlayerStrategy : public PlayerStrategy
+{
+public:
+    explicit BenevolentPlayerStrategy(Player *owner = nullptr);
+    BenevolentPlayerStrategy(const BenevolentPlayerStrategy &other);
+    ~BenevolentPlayerStrategy() override;
+    BenevolentPlayerStrategy &operator=(const BenevolentPlayerStrategy &other);
+    bool issueOrder(Deck *deck) override;
+    std::vector<Territory *> *toAttack() override;
+    std::vector<Territory *> *toDefend() override;
+    PlayerStrategy *clone() const override;
+    std::string getName() const override;
+};

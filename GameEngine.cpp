@@ -4,6 +4,7 @@
 #include "Map.h"
 #include "Orders.h"
 #include "Player.h"
+#include <iomanip>
 
 #include <algorithm>
 #include <filesystem>
@@ -13,7 +14,7 @@
 #include <utility>
 
 GameEngine::GameEngine()
-    : currentState(GameState::Start), map(nullptr), deck(nullptr),
+    : tournamentReport(new std::string()), currentState(GameState::Start), map(nullptr), deck(nullptr),
       activePlayers(new std::vector<Player *>()), turnNumber(0),
       ownedMap(nullptr), ownedDeck(nullptr),
       ownedPlayers(new std::vector<Player *>()) {}
@@ -21,6 +22,7 @@ GameEngine::GameEngine()
 // Map and Player objects are borrowed, but the vector is deep-copied.
 GameEngine::GameEngine(const GameEngine &other)
     : Subject(other),
+      tournamentReport(new std::string(*other.tournamentReport)),
       currentState(other.currentState),
       map(nullptr),
       deck(nullptr),
@@ -41,6 +43,7 @@ GameEngine &GameEngine::operator=(const GameEngine &other)
         releaseStartupResources();
 
         // Copy the state machine information only.
+        *tournamentReport = *other.tournamentReport;
         currentState = other.currentState;
         turnNumber = other.turnNumber;
 
@@ -57,6 +60,7 @@ GameEngine &GameEngine::operator=(const GameEngine &other)
 GameEngine::~GameEngine()
 {
     releaseStartupResources();
+    delete tournamentReport;
     delete activePlayers;
     delete ownedPlayers;
 }
@@ -256,6 +260,8 @@ bool GameEngine::isFinished() const { return currentState == GameState::End; }
 
 std::string GameEngine::stringToLog() const
 {
+    if (!tournamentReport->empty())
+        return *tournamentReport;
     return "GameEngine state changed to: " + getStateName();
 }
 
@@ -753,4 +759,42 @@ void GameEngine::listMapFiles(std::ostream &output) const
         if (entry.is_regular_file() && entry.path().extension() == ".map")
             output << "  " << entry.path().filename().string() << '\n';
     }
+}
+
+// Called by the tournament runner once all games have finished.
+// Each row contains the actual winners (or "Draw") for the corresponding map.
+void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
+    const std::vector<std::string> &strategies, int games, int maxTurns,
+    const std::vector<std::vector<std::string>> &results)
+{
+    if (maps.empty() || maps.size() > 5 || strategies.size() < 2 || strategies.size() > 4 ||
+        games < 1 || games > 5 || maxTurns < 10 || maxTurns > 50 || results.size() != maps.size())
+        throw std::invalid_argument("Invalid tournament report dimensions or settings");
+    for (const auto &row : results)
+        if (row.size() != static_cast<std::size_t>(games))
+            throw std::invalid_argument("Each map needs one result per game");
+    std::ostringstream report;
+    report << "Tournament mode:\nM: ";
+    for (std::size_t i = 0; i < maps.size(); ++i)
+        report << (i ? ", " : "") << maps[i];
+    report << "\nP: ";
+    for (std::size_t i = 0; i < strategies.size(); ++i)
+        report << (i ? ", " : "") << strategies[i];
+    report << "\nG: " << games << "\nD: " << maxTurns << "\n\nResults:\n";
+    std::size_t width = 16;
+    for (const std::string &file : maps)
+        width = std::max(width, file.size() + 2);
+    report << std::left << std::setw(static_cast<int>(width)) << "Map";
+    for (int g = 1; g <= games; ++g)
+        report << std::setw(16) << ("Game " + std::to_string(g));
+    report << '\n';
+    for (std::size_t i = 0; i < maps.size(); ++i)
+    {
+        report << std::setw(static_cast<int>(width)) << maps[i];
+        for (const std::string &result : results[i])
+            report << std::setw(16) << result;
+        report << '\n';
+    }
+    *tournamentReport = report.str();
+    Notify(this);
 }

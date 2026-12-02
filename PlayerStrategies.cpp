@@ -1013,3 +1013,74 @@ std::string NeutralPlayerStrategy::getName() const
 {
     return "Neutral";
 }
+
+// Benevolent players deploy to the weakest territory, then balance one weak neighbor.
+BenevolentPlayerStrategy::BenevolentPlayerStrategy(Player *owner) : PlayerStrategy(owner) {}
+BenevolentPlayerStrategy::BenevolentPlayerStrategy(const BenevolentPlayerStrategy &other)
+    : PlayerStrategy(other) {}
+BenevolentPlayerStrategy::~BenevolentPlayerStrategy() {}
+BenevolentPlayerStrategy &BenevolentPlayerStrategy::operator=(const BenevolentPlayerStrategy &other)
+{
+    PlayerStrategy::operator=(other);
+    return *this;
+}
+PlayerStrategy *BenevolentPlayerStrategy::clone() const
+{
+    return new BenevolentPlayerStrategy(*this);
+}
+std::string BenevolentPlayerStrategy::getName() const { return "Benevolent"; }
+std::vector<Territory *> *BenevolentPlayerStrategy::toAttack()
+{
+    return new std::vector<Territory *>();
+}
+std::vector<Territory *> *BenevolentPlayerStrategy::toDefend()
+{
+    auto *owned = new std::vector<Territory *>();
+    if (p != nullptr)
+        for (Territory *t : *p->getTerritories())
+            if (t != nullptr && t->getOwner() == p)
+                owned->push_back(t);
+    std::stable_sort(owned->begin(), owned->end(), [](const Territory *a, const Territory *b)
+                     { return a->getArmies() < b->getArmies(); });
+    return owned;
+}
+bool BenevolentPlayerStrategy::issueOrder(Deck *)
+{
+    if (p == nullptr)
+        return false;
+    auto *owned = toDefend();
+    if (owned->empty())
+    {
+        delete owned;
+        return false;
+    }
+    int available = p->getAvailableArmies();
+    if (available > 0)
+    {
+        p->getOrdersList()->addOrder(new Deploy(p, owned->front(), available,
+                                                p->getReinforcementsPool()));
+        *p->getPendingDeployments() += available;
+        delete owned;
+        return true;
+    }
+    // Only one transfer per turn, so armies cannot be committed twice.
+    if ((*p->getIssueStage())++ == 0)
+    {
+        for (Territory *target : *owned)
+        {
+            Territory *source = bestSourceFor(p, *owned, target, 2);
+            int targetArmies = target->getArmies();
+            if (target == owned->front())
+                targetArmies += *p->getPendingDeployments();
+            if (source != nullptr && source != target && source->getArmies() > targetArmies + 1)
+            {
+                int armies = (source->getArmies() - targetArmies) / 2;
+                p->getOrdersList()->addOrder(new Advance(p, source, target, armies));
+                delete owned;
+                return true;
+            }
+        }
+    }
+    delete owned;
+    return false;
+}
