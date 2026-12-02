@@ -1048,39 +1048,42 @@ bool BenevolentPlayerStrategy::issueOrder(Deck *)
 {
     if (p == nullptr)
         return false;
-    auto *owned = toDefend();
-    if (owned->empty())
-    {
-        delete owned;
+
+    // Keep a local list so every return cleans it up automatically.
+    std::vector<Territory *> *defend = toDefend();
+    std::vector<Territory *> owned = *defend;
+    delete defend;
+    if (owned.empty())
         return false;
-    }
+
+    Territory *weakest = owned.front();
     int available = p->getAvailableArmies();
     if (available > 0)
     {
-        p->getOrdersList()->addOrder(new Deploy(p, owned->front(), available,
+        p->getOrdersList()->addOrder(new Deploy(p, weakest, available,
                                                 p->getReinforcementsPool()));
         *p->getPendingDeployments() += available;
-        delete owned;
         return true;
     }
-    // Only one transfer per turn, so armies cannot be committed twice.
-    if ((*p->getIssueStage())++ == 0)
+
+    // Try one friendly transfer per turn. Never issue an attack.
+    if (*p->getIssueStage() != 0)
+        return false;
+    *p->getIssueStage() = 1;
+
+    for (Territory *target : owned)
     {
-        for (Territory *target : *owned)
+        Territory *source = bestSourceFor(p, owned, target, 2);
+        int targetArmies = target->getArmies();
+        if (target == weakest)
+            targetArmies += *p->getPendingDeployments();
+
+        if (source != nullptr && source != target && source->getArmies() > targetArmies + 1)
         {
-            Territory *source = bestSourceFor(p, *owned, target, 2);
-            int targetArmies = target->getArmies();
-            if (target == owned->front())
-                targetArmies += *p->getPendingDeployments();
-            if (source != nullptr && source != target && source->getArmies() > targetArmies + 1)
-            {
-                int armies = (source->getArmies() - targetArmies) / 2;
-                p->getOrdersList()->addOrder(new Advance(p, source, target, armies));
-                delete owned;
-                return true;
-            }
+            int armies = (source->getArmies() - targetArmies) / 2;
+            p->getOrdersList()->addOrder(new Advance(p, source, target, armies));
+            return true;
         }
     }
-    delete owned;
     return false;
 }

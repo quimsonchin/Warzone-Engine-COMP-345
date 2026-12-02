@@ -1,52 +1,32 @@
-// Run from the repository root. An optional argument supplies a command file.
+// Run from the repository root after the team's tournament code is integrated.
 #include "CommandProcessing.h"
 #include "GameEngine.h"
 #include "LoggingObserver.h"
 #include <iostream>
-#include <memory>
 #include <sstream>
-#include <stdexcept>
 
-void testTournament(int argc, char *argv[])
+// Demonstrates one invalid command followed by a valid tournament command.
+void testTournament()
 {
-    // First command demonstrates rejection; the second plays two games on the valid map.
-    std::istringstream sample(
-        "tournament -M two_continents.map -P Human Neutral -G 1 -D 10\n"
+    std::istringstream input(
+        "tournament -M westeros_essos.map -P Human Neutral -G 1 -D 10\n"
         "tournament -M westeros_essos.map "
         "-P Aggressive Benevolent Neutral Cheater -G 2 -D 10\n");
-    std::unique_ptr<CommandProcessor> commands;
-    if (argc == 2)
-    {
-        auto file = std::make_unique<FileCommandProcessorAdapter>(argv[1]);
-        if (!file->isOpen())
-            throw std::runtime_error("Cannot open tournament command file");
-        commands = std::move(file);
-    }
-    else
-        commands = std::make_unique<CommandProcessor>(sample);
-
-    GameEngine engine;
+    CommandProcessor commands(input);
     LogObserver logger;
+    GameEngine engine;
     engine.Attach(&logger);
-    engine.startupPhase(*commands, std::cout);
-    // Command validation and tournament execution are implemented by teammates.
-    // Once integrated, startupPhase runs the tournament and logs its actual results.
+    engine.startupPhase(commands, std::cout);
+
+    // Command processing and tournament execution are the teammates' parts.
     if (engine.getState() == GameState::End)
         std::cout << "Tournament completed; see gamelog.txt\n";
     else
         std::cout << "Tournament command processing and execution still need team integration.\n";
 }
 
-int main(int argc, char *argv[])
+int main()
 {
-    try
-    {
-        testTournament(argc, argv);
-    }
-    catch (const std::exception &error)
-    {
-        std::cerr << error.what() << '\n';
-        return 1;
-    }
+    testTournament();
     return 0;
 }
