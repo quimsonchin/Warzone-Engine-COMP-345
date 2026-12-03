@@ -148,3 +148,27 @@ public:
     PlayerStrategy *clone() const override;
     std::string getName() const override;
 };
+
+// Defends weak territories without attacking.
+class BenevolentPlayerStrategy : public PlayerStrategy
+{
+public:
+    // Create the strategy.
+    explicit BenevolentPlayerStrategy(Player *owner = nullptr);
+    // Copy constructor.
+    BenevolentPlayerStrategy(const BenevolentPlayerStrategy &other);
+    // Destructor.
+    ~BenevolentPlayerStrategy() override;
+    // Assignment operator.
+    BenevolentPlayerStrategy &operator=(const BenevolentPlayerStrategy &other);
+    // Issue the next defensive order.
+    bool issueOrder(Deck *deck) override;
+    // Return an empty attack list.
+    std::vector<Territory *> *toAttack() override;
+    // Return owned territories, weakest first.
+    std::vector<Territory *> *toDefend() override;
+    // Create a copy of the strategy.
+    PlayerStrategy *clone() const override;
+    // Return "Benevolent".
+    std::string getName() const override;
+};

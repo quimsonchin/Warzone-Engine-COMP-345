@@ -32,3 +32,5 @@ add_executable(WarzoneGame
 add_executable(LoggingObserverDriver LoggingObserverDriver.cpp LoggingObserver.cpp CommandProcessing.cpp GameEngine.cpp Orders.cpp Map.cpp Player.cpp PlayerStrategies.cpp Cards.cpp)
 
 add_executable(CommandProcessingDriver CommandProcessingDriver.cpp CommandProcessing.cpp LoggingObserver.cpp)
+
+add_executable(TournamentDriver TournamentDriver.cpp ${GAME_ENGINE_SOURCES})

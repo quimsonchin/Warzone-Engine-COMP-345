@@ -56,6 +56,10 @@ public:
     void issueOrdersPhase();
     void executeOrdersPhase();
     void mainGameLoop();
+    // Write the tournament results through the logger.
+    void logTournamentResults(const std::vector<std::string> &maps,
+        const std::vector<std::string> &strategies, int games, int maxTurns,
+        const std::vector<std::vector<std::string>> &results);
 
     // A2 Part 2: reads loadmap/validatemap/addplayer/gamestart.
     void startupPhase();
@@ -70,6 +74,7 @@ public:
                                     const GameEngine &engine);
 
 private:
+    std::string *tournamentReport; // Saved tournament results (owned)
     GameState currentState;
     Map *map;                             // borrowed, do not delete
     Deck *deck;                           // borrowed, do not delete
