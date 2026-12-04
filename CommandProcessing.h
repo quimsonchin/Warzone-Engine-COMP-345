@@ -48,6 +48,63 @@ private:
   std::string effect;
 };
 
+// What a tournament command asks for (A3 Part 2):
+//   tournament -M <listofmapfiles> -P <listofplayerstrategies>
+//              -G <numberofgames> -D <maxnumberofturns>
+// Lists can be separated by spaces, commas or both, for example:
+//   tournament -M a.map, b.map -P Aggressive Cheater -G 2 -D 20
+// The options can come in any order, but each one must be given exactly once.
+class TournamentSettings {
+public:
+  // Starts empty, with 0 games and 0 turns, until parse() succeeds.
+  TournamentSettings();
+
+  // Copies the maps, strategies, games and turns.
+  TournamentSettings(const TournamentSettings &other);
+
+  // Copies the maps, strategies, games and turns.
+  TournamentSettings &operator=(const TournamentSettings &other);
+
+  // Nothing to free.
+  ~TournamentSettings();
+
+  // Reads everything after the word "tournament". Checks the limits:
+  // 1 to 5 different maps, 2 to 4 different computer strategies, 1 to 5
+  // games and 10 to 50 turns. Strategy names don't care about case and are
+  // stored as "Aggressive", "Benevolent", "Neutral" or "Cheater".
+  // Returns true and fills these settings if the arguments are valid.
+  // Otherwise returns false, puts the reason in error and changes nothing.
+  // Map files are only checked later, when the GameEngine loads them.
+  bool parse(const std::string &arguments, std::string &error);
+
+  // Map file names from -M, in the order they were given.
+  const std::vector<std::string> &getMaps() const;
+
+  // Strategy names from -P, for example Aggressive and Cheater.
+  const std::vector<std::string> &getStrategies() const;
+
+  // Games to play on each map (-G).
+  int getNumberOfGames() const;
+
+  // Turns before a game is called a draw (-D).
+  int getMaxTurns() const;
+
+  // Prints the settings like the top of the tournament report:
+  //   Tournament mode:
+  //   M: a.map, b.map
+  //   P: Aggressive, Cheater
+  //   G: 2
+  //   D: 20
+  friend std::ostream &operator<<(std::ostream &out,
+                                  const TournamentSettings &settings);
+
+private:
+  std::vector<std::string> maps;
+  std::vector<std::string> strategies;
+  int numberOfGames;
+  int maxTurns;
+};
+
 // Reads commands from the console and keeps every one it reads.
 // The GameEngine and Player get their commands through getCommand().
 class CommandProcessor : public Subject, public ILoggable {
@@ -75,7 +132,8 @@ public:
   Command *getCommand();
 
   // Is this command allowed in this state? If not, the reason is saved as
-  // the command's effect.
+  // the command's effect. A tournament command is only allowed in the start
+  // state, and its arguments must also pass TournamentSettings::parse().
   bool validate(Command *command, GameState state);
 
   // Every command read so far, valid or not.
