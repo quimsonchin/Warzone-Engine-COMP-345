@@ -744,13 +744,21 @@ bool CheaterPlayerStrategy::issueOrder(Deck *)
     {
         Player *oldOwner = t->getOwner();
         if (oldOwner != nullptr)
+        {
+            // a neutral player that gets attacked turns aggressive, same as with an advance
+            if (dynamic_cast<NeutralPlayerStrategy *>(oldOwner->getStrategy()) != nullptr)
+                oldOwner->setStrategy(new AggressivePlayerStrategy(oldOwner));
             oldOwner->removeTerritory(t); // old owner loses it
+        }
         t->setOwner(p);
         p->addTerritory(t);
         std::cout << p->getName() << " (Cheater) conquered " << t->getName() << "\n";
     }
     if (!targets.empty())
-        p->setConqueredThisTurn(true); // so it still gets a card at the end of the turn
+    {
+        p->setConqueredThisTurn(true);
+        Order::recordConquest(p); // the engine gives cards from this list, so register it here too
+    }
     return !targets.empty();
 }
 
