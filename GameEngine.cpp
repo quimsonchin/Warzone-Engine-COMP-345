@@ -627,6 +627,49 @@ bool GameEngine::runTournament(
     // Remove any previous tournament report.
     tournamentReport->clear();
 
+    // Validate every requested map before starting any games.
+    for (const std::string &mapFile : maps)
+    {
+        const std::filesystem::path relative(mapFile);
+
+        if (mapFile.empty() || relative != relative.filename())
+        {
+            output << "Tournament rejected: invalid map filename "
+                   << mapFile << '\n';
+            return false;
+        }
+
+        MapLoader loader;
+
+        std::unique_ptr<Map> candidate(
+            loader.loadMap(
+                (std::filesystem::path("maps") / relative).string()));
+
+        if (!candidate)
+        {
+            output << "Tournament rejected: could not load "
+                   << mapFile << ": "
+                   << loader.getLastError() << '\n';
+            return false;
+        }
+
+        if (!candidate->validate())
+        {
+            output << "Tournament rejected: invalid map "
+                   << mapFile << '\n';
+            return false;
+        }
+
+        if (candidate->getTerritories().size() < strategies.size())
+        {
+            output << "Tournament rejected: not enough territories in "
+                   << mapFile << " for all players\n";
+            return false;
+        }
+    }
+
+    output << "All tournament maps validated.\n";
+
     // Each row stores the results for one map.
     std::vector<std::vector<std::string>> results;
 
