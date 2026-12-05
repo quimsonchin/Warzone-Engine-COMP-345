@@ -2,6 +2,9 @@
 #include "Player.h"
 #include <algorithm> // For std::find, std::stable_sort
 #include <sstream>   // For std::istringstream
+#include <queue>
+#include <set>
+#include <utility>
 
 namespace
 {
@@ -830,38 +833,57 @@ std::vector<Territory *> *AggressivePlayerStrategy::toDefend()
     return result;
 }
 
+
 std::vector<Territory *> *AggressivePlayerStrategy::toAttack()
 {
     auto *targets = new std::vector<Territory *>();
+
+    if (p == nullptr)
+        return targets;
+
     auto *owned = toDefend();
 
-    // Prefer the strongest territory that can attack.
+    // Check every owned territory, strongest first.
     for (Territory *source : *owned)
     {
-        for (Territory *neighbor : source->getAdjacent())
+        std::vector<Territory *> nearby;
+
+        for (Territory *target : source->getAdjacent())
         {
-            if (neighbor != nullptr &&
-                neighbor->getOwner() != p &&
-                !p->hasNegotiatedWith(neighbor->getOwner()))
+            if (target == nullptr || target->getOwner() == p)
+                continue;
+
+            Player *defender = target->getOwner();
+
+            if (p->hasNegotiatedWith(defender) ||
+                (defender != nullptr &&
+                 Order::areNegotiating(p, defender)))
+                continue;
+
+            // Avoid including the same enemy territory twice.
+            if (std::find(targets->begin(), targets->end(), target)
+                == targets->end())
             {
-                targets->push_back(neighbor);
+                nearby.push_back(target);
             }
         }
 
-        if (!targets->empty())
-            break;
-    }
+        // Prefer weaker enemies within each attack front.
+        std::stable_sort(nearby.begin(), nearby.end(),
+            [](const Territory *a, const Territory *b)
+            {
+                return a->getArmies() < b->getArmies();
+            });
 
-    // Attack weaker targets first.
-    std::stable_sort(targets->begin(), targets->end(),
-        [](const Territory *a, const Territory *b)
-        {
-            return a->getArmies() < b->getArmies();
-        });
+        targets->insert(targets->end(),
+                        nearby.begin(), nearby.end());
+    }
 
     delete owned;
     return targets;
 }
+
+
 
 bool AggressivePlayerStrategy::issueOrder(Deck *deck)
 {
@@ -878,10 +900,10 @@ bool AggressivePlayerStrategy::issueOrder(Deck *deck)
         return false;
     }
 
-    Territory *strongest = (*owned)[0];
+    Territory *strongest = owned->front();
     int available = p->getAvailableArmies();
 
-    // Deploy all available reinforcements to the strongest territory.
+    // Phase 1: deploy all reinforcements to the strongest territory.
     if (available > 0)
     {
         p->getOrdersList()->addOrder(
@@ -894,65 +916,184 @@ bool AggressivePlayerStrategy::issueOrder(Deck *deck)
         return true;
     }
 
-    auto *targets = toAttack();
-
-    // Find the strongest territory that can attack these targets.
-    Territory *source = nullptr;
-
-    for (Territory *candidate : *owned)
+    // Check whether an enemy is currently a legal attack target.
+    auto canAttack = [this](Territory *target) -> bool
     {
-        for (Territory *target : *targets)
-        {
-            const auto &neighbors = candidate->getAdjacent();
+        if (target == nullptr || target->getOwner() == p)
+            return false;
 
-            if (std::find(neighbors.begin(), neighbors.end(), target)
-                != neighbors.end())
-            {
-                source = candidate;
-                break;
-            }
-        }
+        Player *defender = target->getOwner();
 
-        if (source != nullptr)
-            break;
-    }
+        return !p->hasNegotiatedWith(defender) &&
+               (defender == nullptr ||
+                !Order::areNegotiating(p, defender));
+    };
 
-    bool issued = false;
+    struct PlannedAttack
+    {
+        Territory *source;
+        Territory *target;
+        int armies;
+    };
 
-    if (source != nullptr && !targets->empty())
+    std::vector<PlannedAttack> plan;
+    std::set<Territory *> plannedTargets;
+
+    // Phase 2: plan attacks independently for every frontline source.
+    for (Territory *source : *owned)
     {
         int plannedArmies = source->getArmies();
 
-        // Deploy orders execute before Advance orders.
+        // Deploy orders will execute before Advance orders.
         if (source == strongest)
             plannedArmies += *p->getPendingDeployments();
 
-        int attackArmies = std::max(0, plannedArmies - 1);
-        int targetCount = std::min(
-            static_cast<int>(targets->size()), attackArmies);
+        // Keep at least one army in the source territory.
+        int budget = std::max(0, plannedArmies - 1);
 
-        int index = *p->getIssueStage();
+        if (budget == 0)
+            continue;
 
-        if (index < targetCount)
+        std::vector<Territory *> enemies;
+
+        for (Territory *target : source->getAdjacent())
         {
-            // Reserve enough armies for subsequent attack orders.
-            int armies = (index == 0)
-                ? attackArmies - (targetCount - 1)
+            if (canAttack(target) &&
+                plannedTargets.count(target) == 0)
+            {
+                enemies.push_back(target);
+            }
+        }
+
+        // Prefer attacking the weakest nearby territories.
+        std::stable_sort(enemies.begin(), enemies.end(),
+            [](const Territory *a, const Territory *b)
+            {
+                return a->getArmies() < b->getArmies();
+            });
+
+        int count = std::min(
+            budget, static_cast<int>(enemies.size()));
+
+        // Split this source's budget among its attack targets.
+        for (int i = 0; i < count; ++i)
+        {
+            int amount = (i == 0)
+                ? budget - (count - 1)
                 : 1;
 
-            p->getOrdersList()->addOrder(
-                new Advance(p, source, (*targets)[index], armies));
-
-            ++(*p->getIssueStage());
-            issued = true;
+            plan.push_back({source, enemies[i], amount});
+            plannedTargets.insert(enemies[i]);
         }
     }
 
-    delete targets;
-    delete owned;
+    // One order per call, as required by GameEngine.
+    int *stage = p->getIssueStage();
 
-    return issued;
+    if (*stage >= 0 &&
+        *stage < static_cast<int>(plan.size()))
+    {
+        const PlannedAttack &next = plan[*stage];
+
+        p->getOrdersList()->addOrder(
+            new Advance(p, next.source,
+                        next.target, next.armies));
+
+        ++(*stage);
+
+        delete owned;
+        return true;
+    }
+
+    // If attacks have already been planned, the turn is finished.
+    if (*stage != 0 || !plan.empty())
+    {
+        delete owned;
+        return false;
+    }
+
+    // Phase 3: no attack is possible.
+    // Move armies from an inland source toward a friendly frontier.
+    for (Territory *source : *owned)
+    {
+        int strength = source->getArmies();
+
+        if (source == strongest)
+            strength += *p->getPendingDeployments();
+
+        if (strength <= 1)
+            continue;
+
+        std::queue<std::pair<Territory *, Territory *>> q;
+        std::set<Territory *> visited;
+        visited.insert(source);
+
+        // The second pointer remembers the first move from source.
+        for (Territory *neighbor : source->getAdjacent())
+        {
+            if (neighbor != nullptr &&
+                neighbor->getOwner() == p &&
+                visited.insert(neighbor).second)
+            {
+                q.push({neighbor, neighbor});
+            }
+        }
+
+        Territory *nextHop = nullptr;
+
+        // Search through friendly territory for the nearest frontier.
+        while (!q.empty())
+        {
+            auto current = q.front();
+            q.pop();
+
+            Territory *position = current.first;
+            Territory *firstHop = current.second;
+
+            bool frontier = false;
+
+            for (Territory *neighbor : position->getAdjacent())
+            {
+                if (canAttack(neighbor))
+                {
+                    frontier = true;
+                    break;
+                }
+            }
+
+            if (frontier)
+            {
+                nextHop = firstHop;
+                break;
+            }
+
+            for (Territory *neighbor : position->getAdjacent())
+            {
+                if (neighbor != nullptr &&
+                    neighbor->getOwner() == p &&
+                    visited.insert(neighbor).second)
+                {
+                    q.push({neighbor, firstHop});
+                }
+            }
+        }
+
+        if (nextHop != nullptr)
+        {
+            p->getOrdersList()->addOrder(
+                new Advance(p, source, nextHop, strength - 1));
+
+            ++(*stage);
+
+            delete owned;
+            return true;
+        }
+    }
+
+    delete owned;
+    return false;
 }
+
 
 /* Neutral player strategy */
 
