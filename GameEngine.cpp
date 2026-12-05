@@ -542,6 +542,60 @@ void GameEngine::mainGameLoop()
         std::cout << "Winner: " << checkWinner()->getName() << '\n';
 }
 
+// A3 Part 2: Run one initialized tournament game
+// until a player wins or the maximum number of turns is reached.
+std::string GameEngine::playTournamentGame(int maxTurns)
+{
+    // Validate the turn limit required by Assignment 3.
+    if (maxTurns < 10 || maxTurns > 50)
+        throw std::invalid_argument(
+            "Tournament max turns must be between 10 and 50");
+
+    // Make sure setupTournamentGame() has completed successfully.
+    if (currentState != GameState::AssignReinforcement)
+        throw std::logic_error(
+            "playTournamentGame: game has not been initialized");
+
+    if (!map || !deck || activePlayers->empty())
+        throw std::logic_error(
+            "playTournamentGame: missing game dependencies");
+
+    // Remember each player's original tournament strategy.
+    std::vector<std::pair<Player *, std::string>> entrants;
+
+    for (Player *player : *activePlayers)
+    {
+        entrants.emplace_back(
+            player, player->getStrategy()->getName());
+    }
+
+    // Run complete turns until a winner appears or the limit is reached.
+    while (turnNumber < static_cast<unsigned int>(maxTurns))
+    {
+        reinforcementPhase();
+        issueOrdersPhase();
+        executeOrdersPhase();
+
+        // Check for a winner after every complete turn.
+        if (currentState == GameState::Win)
+        {
+            Player *winner = checkWinner();
+
+            for (const auto &entrant : entrants)
+            {
+                if (entrant.first == winner)
+                    return entrant.second;
+            }
+
+            throw std::logic_error(
+                "playTournamentGame: unexpected winner");
+        }
+    }
+
+    // No winner after the maximum number of turns.
+    return "Draw";
+}
+
 std::ostream &operator<<(std::ostream &out, const GameEngine &engine)
 {
     out << "GameEngine state: " << engine.getStateName()
@@ -765,8 +819,8 @@ void GameEngine::listMapFiles(std::ostream &output) const
 // Log the tournament settings and results.
 // Each row holds one map's winners or draws.
 void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
-    const std::vector<std::string> &strategies, int games, int maxTurns,
-    const std::vector<std::vector<std::string>> &results)
+                                      const std::vector<std::string> &strategies, int games, int maxTurns,
+                                      const std::vector<std::vector<std::string>> &results)
 {
     // Check the settings and the number of results.
     if (maps.empty() || maps.size() > 5 || strategies.size() < 2 || strategies.size() > 4 ||
