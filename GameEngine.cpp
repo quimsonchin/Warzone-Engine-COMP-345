@@ -236,7 +236,7 @@ std::vector<std::string> GameEngine::getAvailableCommands() const
     switch (currentState)
     {
     case GameState::Start:
-        return {"loadmap"};
+        return {"loadmap", "tournament"};
     case GameState::MapLoaded:
         return {"loadmap", "validatemap"};
     case GameState::MapValidated:
@@ -700,34 +700,73 @@ void GameEngine::startupPhase(std::istream &input, std::ostream &output)
     startupPhase(commands, output);
 }
 
-void GameEngine::startupPhase(CommandProcessor &commands, std::ostream &output)
+void GameEngine::startupPhase(
+    CommandProcessor &commands,
+    std::ostream &output)
 {
     if (currentState != GameState::Start &&
         currentState != GameState::MapLoaded &&
         currentState != GameState::MapValidated &&
         currentState != GameState::PlayersAdded)
-        throw std::logic_error("startupPhase: game is not in startup state");
+        throw std::logic_error(
+            "startupPhase: game is not in startup state");
 
-    // Attach the engine's logger to commands and their recorded effects.
+    // Attach the engine's logger to commands.
     if (getObserver())
         commands.Attach(getObserver());
 
     listMapFiles(output);
-    while (currentState != GameState::AssignReinforcement)
+
+    while (currentState != GameState::AssignReinforcement &&
+           currentState != GameState::End)
     {
         Command *command = commands.getCommand();
-        if (!command)
-            break; // End of console/file input.
 
+        if (!command)
+            break;
+
+        // Validate command and arguments before execution.
         if (!commands.validate(command, currentState))
         {
-            // validate() already saves the rejection reason as a command effect.
-            output << "Rejected: " << command->getEffect() << '\n';
+            output << "Rejected: "
+                   << command->getEffect() << '\n';
             continue;
         }
 
-        // A command is run only after state and argument validation.
-        const std::string effect = handleStartupCommand(command->getCommand());
+        // A3 Part 2: Dispatch tournament commands.
+        if (command->getName() == "tournament")
+        {
+            TournamentSettings settings;
+            std::string error;
+
+            if (!settings.parse(command->getArgument(), error))
+            {
+                command->saveEffect(
+                    "Invalid tournament: " + error);
+
+                output << command->getEffect() << '\n';
+                continue;
+            }
+
+            const bool completed =
+                runTournament(settings, output);
+
+            command->saveEffect(completed
+                                    ? "Tournament completed"
+                                    : "Tournament aborted");
+
+            output << command->getEffect() << '\n';
+
+            if (completed)
+                break;
+
+            continue;
+        }
+
+        // A2: Preserve normal startup command processing.
+        const std::string effect =
+            handleStartupCommand(command->getCommand());
+
         command->saveEffect(effect);
         output << effect << '\n';
     }

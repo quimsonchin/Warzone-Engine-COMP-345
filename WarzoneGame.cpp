@@ -46,6 +46,14 @@ int main(int argc, char *argv[])
             if (engine.getState() == GameState::Start)
             {
                 engine.startupPhase(*commands, std::cout);
+
+                // A3: A tournament finishes without replay or quit.
+                if (engine.getState() == GameState::End)
+                {
+                    break;
+                }
+
+                // A2: Normal games must complete startup first.
                 if (engine.getState() != GameState::AssignReinforcement)
                 {
                     std::cout << "Startup ended before gamestart.\n";
@@ -76,8 +84,8 @@ int main(int argc, char *argv[])
                 }
                 const bool transitioned = engine.transition(command->getName());
                 command->saveEffect(transitioned
-                    ? "Accepted: " + engine.getStateName()
-                    : "Rejected: state transition failed");
+                                        ? "Accepted: " + engine.getStateName()
+                                        : "Rejected: state transition failed");
                 std::cout << command->getEffect() << '\n';
             }
         }
