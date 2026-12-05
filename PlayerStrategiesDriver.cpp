@@ -153,6 +153,8 @@ void demoDifferentStrategies()
         std::cout << "Map after Hero's issuing phase:\n";
         printMap(map);
 
+        // the cheater's conquest gets recorded for a card, clear it since these players get deleted
+        Order::clearConquests();
         delete hero;
         delete enemy;
         delete deck;
