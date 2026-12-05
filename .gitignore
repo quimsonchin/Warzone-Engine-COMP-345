@@ -31,3 +31,10 @@ build/
 
 # Local compilation output
 build/
+
+# A3 build artifacts
+/build-a3/
+/build-asan/
+
+# Generated game log
+/gamelog.txt
