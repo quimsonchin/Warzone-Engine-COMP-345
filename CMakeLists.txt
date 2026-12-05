@@ -34,3 +34,6 @@ add_executable(LoggingObserverDriver LoggingObserverDriver.cpp LoggingObserver.c
 add_executable(CommandProcessingDriver CommandProcessingDriver.cpp CommandProcessing.cpp LoggingObserver.cpp)
 
 add_executable(TournamentDriver TournamentDriver.cpp ${GAME_ENGINE_SOURCES})
+
+add_executable(PlayerStrategiesDriver
+    PlayerStrategiesDriver.cpp ${GAME_ENGINE_SOURCES})
