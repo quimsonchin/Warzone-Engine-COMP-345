@@ -71,5 +71,72 @@ On Mac or Linux, use `cmake -S . -B build` without the `-G` option. The executab
 | Logging observer | `.\build\LoggingObserverDriver.exe` |
 | Command processing | `.\build\CommandProcessingDriver.exe` |
 | Full game | `.\build\WarzoneGame.exe` |
+| Player strategies | `.\build\PlayerStrategiesDriver.exe` |
+| Tournament | `.\build\TournamentDriver.exe` |
 
-Do not commit `build/` or any `.exe` files. Assignment 3 drivers will be added to this table as their targets are created.
+Do not commit `build/` or any `.exe` files.
+
+## Assignment 3 — Build and Demo
+
+Run all commands from the repository root.
+
+### Build (macOS / Linux)
+
+```bash
+cmake -S . -B build
+cmake --build build
+```
+
+### Part 1 — Player Strategies
+
+```bash
+./build/PlayerStrategiesDriver
+```
+
+Demonstrates different player strategies, dynamic strategy changes during gameplay, and human versus computer-controlled decision-making.
+
+### Part 2 — Tournament Mode
+
+```bash
+./build/TournamentDriver
+```
+
+Demonstrates tournament command validation, automated game execution, and tournament result logging.
+
+### Interactive Tournament
+
+```bash
+./build/WarzoneGame -console
+```
+
+Example commands:
+
+```text
+tournament -M westeros_essos.map tournament_test.map -P Aggressive Benevolent Neutral Cheater -G 3 -D 10
+```
+
+To demonstrate draws:
+
+```text
+tournament -M westeros_essos.map tournament_test.map -P Benevolent Neutral -G 2 -D 10
+```
+
+### File-based Tournament
+
+Save a tournament command in a text file and run:
+
+```bash
+./build/WarzoneGame -file commands.txt
+```
+
+### Tournament Results
+
+Each game ends when a player conquers the entire map or the maximum number of turns is reached.
+
+If no player wins within the specified turn limit, the result is recorded as Draw.
+
+The final tournament report is displayed in the console and written to `gamelog.txt`.
+
+### Generated Files
+
+Build directories and the generated `gamelog.txt` file should not be committed to the repository.

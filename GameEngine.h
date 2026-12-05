@@ -11,6 +11,7 @@ class Map;
 class Player;
 class Deck;
 class CommandProcessor;
+class TournamentSettings;
 
 // Exact A2 states ("End" represents quitting the program).
 enum class GameState
@@ -56,10 +57,15 @@ public:
     void issueOrdersPhase();
     void executeOrdersPhase();
     void mainGameLoop();
+    // A3 Part 2: Run one tournament game and return its winner or Draw.
+    std::string playTournamentGame(int maxTurns);
+    // A3 Part 2: Execute a complete tournament.
+    bool runTournament(const TournamentSettings &settings,
+                       std::ostream &output);
     // Write the tournament results through the logger.
     void logTournamentResults(const std::vector<std::string> &maps,
-        const std::vector<std::string> &strategies, int games, int maxTurns,
-        const std::vector<std::vector<std::string>> &results);
+                              const std::vector<std::string> &strategies, int games, int maxTurns,
+                              const std::vector<std::vector<std::string>> &results);
 
     // A2 Part 2: reads loadmap/validatemap/addplayer/gamestart.
     void startupPhase();

@@ -236,7 +236,7 @@ std::vector<std::string> GameEngine::getAvailableCommands() const
     switch (currentState)
     {
     case GameState::Start:
-        return {"loadmap"};
+        return {"loadmap", "tournament"};
     case GameState::MapLoaded:
         return {"loadmap", "validatemap"};
     case GameState::MapValidated:
@@ -542,6 +542,145 @@ void GameEngine::mainGameLoop()
         std::cout << "Winner: " << checkWinner()->getName() << '\n';
 }
 
+// A3 Part 2: Run one initialized tournament game
+// until a player wins or the maximum number of turns is reached.
+std::string GameEngine::playTournamentGame(int maxTurns)
+{
+    // Validate the turn limit required by Assignment 3.
+    if (maxTurns < 10 || maxTurns > 50)
+        throw std::invalid_argument(
+            "Tournament max turns must be between 10 and 50");
+
+    // Make sure setupTournamentGame() has completed successfully.
+    if (currentState != GameState::AssignReinforcement)
+        throw std::logic_error(
+            "playTournamentGame: game has not been initialized");
+
+    if (!map || !deck || activePlayers->empty())
+        throw std::logic_error(
+            "playTournamentGame: missing game dependencies");
+
+    // Remember each player's original tournament strategy.
+    std::vector<std::pair<Player *, std::string>> entrants;
+
+    for (Player *player : *activePlayers)
+    {
+        entrants.emplace_back(
+            player, player->getStrategy()->getName());
+    }
+
+    // Run complete turns until a winner appears or the limit is reached.
+    while (turnNumber < static_cast<unsigned int>(maxTurns))
+    {
+        reinforcementPhase();
+        issueOrdersPhase();
+        executeOrdersPhase();
+
+        // Check for a winner after every complete turn.
+        if (currentState == GameState::Win)
+        {
+            Player *winner = checkWinner();
+
+            for (const auto &entrant : entrants)
+            {
+                if (entrant.first == winner)
+                    return entrant.second;
+            }
+
+            throw std::logic_error(
+                "playTournamentGame: unexpected winner");
+        }
+    }
+
+    // No winner after the maximum number of turns.
+    return "Draw";
+}
+
+// A3 Part 2: Execute all games on all tournament maps.
+bool GameEngine::runTournament(
+    const TournamentSettings &settings,
+    std::ostream &output)
+{
+    // A tournament can only start from the Start state.
+    if (currentState != GameState::Start)
+    {
+        output << "Tournament must start from the Start state.\n";
+        return false;
+    }
+
+    // Read the settings already validated by TournamentSettings.
+    const auto &maps = settings.getMaps();
+    const auto &strategies = settings.getStrategies();
+    const int games = settings.getNumberOfGames();
+    const int maxTurns = settings.getMaxTurns();
+
+    // Reject an empty or uninitialized settings object.
+    if (maps.empty() || maps.size() > 5 ||
+        strategies.size() < 2 || strategies.size() > 4 ||
+        games < 1 || games > 5 ||
+        maxTurns < 10 || maxTurns > 50)
+    {
+        output << "Invalid tournament settings.\n";
+        return false;
+    }
+
+    // Remove any previous tournament report.
+    tournamentReport->clear();
+
+    // Each row stores the results for one map.
+    std::vector<std::vector<std::string>> results;
+
+    // Run the requested number of games on every map.
+    for (const std::string &mapFile : maps)
+    {
+        std::vector<std::string> mapResults;
+
+        for (int game = 0; game < games; ++game)
+        {
+            output << "\n=== Map: " << mapFile
+                   << " | Game " << game + 1
+                   << "/" << games << " ===\n";
+
+            // Initialize a fresh game.
+            if (!setupTournamentGame(
+                    mapFile, strategies, output))
+            {
+                output << "Tournament aborted: failed to set up "
+                       << mapFile << '\n';
+
+                resetForNewGame();
+                return false;
+            }
+
+            // Execute one game and collect its result.
+            std::string result =
+                playTournamentGame(maxTurns);
+
+            mapResults.push_back(result);
+
+            output << "Result: " << result
+                   << " | Turns: " << getTurnNumber()
+                   << '\n';
+        }
+
+        // Save the completed row for this map.
+        results.push_back(mapResults);
+    }
+
+    // The tournament ends automatically.
+    currentState = GameState::End;
+
+    // Generate and log the final tournament report.
+    logTournamentResults(
+        maps, strategies, games, maxTurns, results);
+
+    // Display the same report on the console.
+    output << '\n'
+           << *tournamentReport << '\n';
+
+    return true;
+}
+
 std::ostream &operator<<(std::ostream &out, const GameEngine &engine)
 {
     out << "GameEngine state: " << engine.getStateName()
@@ -561,34 +700,73 @@ void GameEngine::startupPhase(std::istream &input, std::ostream &output)
     startupPhase(commands, output);
 }
 
-void GameEngine::startupPhase(CommandProcessor &commands, std::ostream &output)
+void GameEngine::startupPhase(
+    CommandProcessor &commands,
+    std::ostream &output)
 {
     if (currentState != GameState::Start &&
         currentState != GameState::MapLoaded &&
         currentState != GameState::MapValidated &&
         currentState != GameState::PlayersAdded)
-        throw std::logic_error("startupPhase: game is not in startup state");
+        throw std::logic_error(
+            "startupPhase: game is not in startup state");
 
-    // Attach the engine's logger to commands and their recorded effects.
+    // Attach the engine's logger to commands.
     if (getObserver())
         commands.Attach(getObserver());
 
     listMapFiles(output);
-    while (currentState != GameState::AssignReinforcement)
+
+    while (currentState != GameState::AssignReinforcement &&
+           currentState != GameState::End)
     {
         Command *command = commands.getCommand();
-        if (!command)
-            break; // End of console/file input.
 
+        if (!command)
+            break;
+
+        // Validate command and arguments before execution.
         if (!commands.validate(command, currentState))
         {
-            // validate() already saves the rejection reason as a command effect.
-            output << "Rejected: " << command->getEffect() << '\n';
+            output << "Rejected: "
+                   << command->getEffect() << '\n';
             continue;
         }
 
-        // A command is run only after state and argument validation.
-        const std::string effect = handleStartupCommand(command->getCommand());
+        // A3 Part 2: Dispatch tournament commands.
+        if (command->getName() == "tournament")
+        {
+            TournamentSettings settings;
+            std::string error;
+
+            if (!settings.parse(command->getArgument(), error))
+            {
+                command->saveEffect(
+                    "Invalid tournament: " + error);
+
+                output << command->getEffect() << '\n';
+                continue;
+            }
+
+            const bool completed =
+                runTournament(settings, output);
+
+            command->saveEffect(completed
+                                    ? "Tournament completed"
+                                    : "Tournament aborted");
+
+            output << command->getEffect() << '\n';
+
+            if (completed)
+                break;
+
+            continue;
+        }
+
+        // A2: Preserve normal startup command processing.
+        const std::string effect =
+            handleStartupCommand(command->getCommand());
+
         command->saveEffect(effect);
         output << effect << '\n';
     }
@@ -765,8 +943,8 @@ void GameEngine::listMapFiles(std::ostream &output) const
 // Log the tournament settings and results.
 // Each row holds one map's winners or draws.
 void GameEngine::logTournamentResults(const std::vector<std::string> &maps,
-    const std::vector<std::string> &strategies, int games, int maxTurns,
-    const std::vector<std::vector<std::string>> &results)
+                                      const std::vector<std::string> &strategies, int games, int maxTurns,
+                                      const std::vector<std::vector<std::string>> &results)
 {
     // Check the settings and the number of results.
     if (maps.empty() || maps.size() > 5 || strategies.size() < 2 || strategies.size() > 4 ||
