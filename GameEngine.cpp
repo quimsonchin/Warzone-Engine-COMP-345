@@ -596,6 +596,91 @@ std::string GameEngine::playTournamentGame(int maxTurns)
     return "Draw";
 }
 
+// A3 Part 2: Execute all games on all tournament maps.
+bool GameEngine::runTournament(
+    const TournamentSettings &settings,
+    std::ostream &output)
+{
+    // A tournament can only start from the Start state.
+    if (currentState != GameState::Start)
+    {
+        output << "Tournament must start from the Start state.\n";
+        return false;
+    }
+
+    // Read the settings already validated by TournamentSettings.
+    const auto &maps = settings.getMaps();
+    const auto &strategies = settings.getStrategies();
+    const int games = settings.getNumberOfGames();
+    const int maxTurns = settings.getMaxTurns();
+
+    // Reject an empty or uninitialized settings object.
+    if (maps.empty() || maps.size() > 5 ||
+        strategies.size() < 2 || strategies.size() > 4 ||
+        games < 1 || games > 5 ||
+        maxTurns < 10 || maxTurns > 50)
+    {
+        output << "Invalid tournament settings.\n";
+        return false;
+    }
+
+    // Remove any previous tournament report.
+    tournamentReport->clear();
+
+    // Each row stores the results for one map.
+    std::vector<std::vector<std::string>> results;
+
+    // Run the requested number of games on every map.
+    for (const std::string &mapFile : maps)
+    {
+        std::vector<std::string> mapResults;
+
+        for (int game = 0; game < games; ++game)
+        {
+            output << "\n=== Map: " << mapFile
+                   << " | Game " << game + 1
+                   << "/" << games << " ===\n";
+
+            // Initialize a fresh game.
+            if (!setupTournamentGame(
+                    mapFile, strategies, output))
+            {
+                output << "Tournament aborted: failed to set up "
+                       << mapFile << '\n';
+
+                resetForNewGame();
+                return false;
+            }
+
+            // Execute one game and collect its result.
+            std::string result =
+                playTournamentGame(maxTurns);
+
+            mapResults.push_back(result);
+
+            output << "Result: " << result
+                   << " | Turns: " << getTurnNumber()
+                   << '\n';
+        }
+
+        // Save the completed row for this map.
+        results.push_back(mapResults);
+    }
+
+    // The tournament ends automatically.
+    currentState = GameState::End;
+
+    // Generate and log the final tournament report.
+    logTournamentResults(
+        maps, strategies, games, maxTurns, results);
+
+    // Display the same report on the console.
+    output << '\n'
+           << *tournamentReport << '\n';
+
+    return true;
+}
+
 std::ostream &operator<<(std::ostream &out, const GameEngine &engine)
 {
     out << "GameEngine state: " << engine.getStateName()
