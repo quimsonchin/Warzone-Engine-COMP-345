@@ -330,16 +330,32 @@ bool Bomb::validate() const {
 }
 
 
+
 void Bomb::execute() {
     executed = false;
     effect = "Rejected: invalid bomb order";
 
+    // Invalid Bomb must not change the defender's strategy.
     if (!validate()) {
         Notify(this);
         return;
     }
 
-    // Remove half of the enemy armies.
+    // A3 Fix #04:
+    // A valid Bomb against a Neutral player is treated as an attack.
+    // The Neutral player becomes Aggressive immediately.
+    Player* defender = target->getOwner();
+
+    if (defender != nullptr &&
+        dynamic_cast<NeutralPlayerStrategy*>(
+            defender->getStrategy()) != nullptr)
+    {
+        defender->setStrategy(
+            new AggressivePlayerStrategy(defender)
+        );
+    }
+
+    // Apply the original Bomb effect.
     int before = target->getArmies();
     int after = before / 2;
 
@@ -350,8 +366,10 @@ void Bomb::execute() {
            + ": armies reduced from "
            + std::to_string(before)
            + " to " + std::to_string(after);
+
     Notify(this);
 }
+
 
 Order* Bomb::clone() const { return new Bomb(*this); }
 std::string Bomb::getDescription() const { return "Bomb " + territoryName(target); }
