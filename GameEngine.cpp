@@ -7,6 +7,7 @@
 #include "Player.h"
 #include <iomanip>
 
+#include <memory>
 #include <algorithm>
 #include <filesystem>
 #include <random>
