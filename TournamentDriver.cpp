@@ -11,7 +11,7 @@ void testTournament()
     // Human is invalid in tournament mode. The second command uses computer players.
     std::istringstream input(
         "tournament -M westeros_essos.map -P Human Neutral -G 1 -D 10\n"
-        "tournament -M westeros_essos.map "
+        "tournament -M westeros_essos.map tournament_test.map "
         "-P Aggressive Benevolent Neutral Cheater -G 2 -D 10\n");
     CommandProcessor commands(input);
     LogObserver logger;
